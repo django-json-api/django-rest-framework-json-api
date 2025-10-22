@@ -10,6 +10,12 @@ any parts of the framework not mentioned in the documentation should generally b
 
 ## [Unreleased]
 
+### Changed
+
+* Included resources are now extracted in a single pass while building the resource objects, which makes rendering of compound documents considerably faster.
+
+  **BREAKING CHANGE** The signatures of the `JSONRenderer` class methods `extract_relationships`, `extract_included` and `build_json_resource_obj` changed. Custom renderers overriding them need to be adjusted.
+
 ### Fixed
 
 * Removed leftover polymorphic code leading to slight performance improvements when extracting included resources.
@@ -17,6 +23,7 @@ any parts of the framework not mentioned in the documentation should generally b
 * Ensured that a malformed `attributes` or `relationships` member of a request document raises `ParseError` (400) instead of an unhandled `AttributeError` (500).
 * Ensured that non validation errors with a list or dict as detail are rendered correctly (e.g. `PermissionDenied({"name": ["Not allowed."]})`). Regression since version 9.0.0.
 * Look up included serializer by exact field name when determining the resource type of a `ResourceRelatedField`. Previously singular and plural forms of the field name were tried, which could pick the included serializer of a different field (e.g. `comment` for a `comments` field) and was slow.
+* Ensured that a relationship hidden by a sparse fieldset is not followed into `included`, whether it is to-one or to-many. Previously, hidden to-one relationships were left out but hidden to-many relationships were still included.
 
 ## [9.0.0] - 2026-10-27
 
