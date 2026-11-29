@@ -14,6 +14,7 @@ any parts of the framework not mentioned in the documentation should generally b
 
 * Removed leftover polymorphic code leading to slight performance improvements when extracting included resources.
 * Moved logic of verifying type from parser to serializer, avoiding `RecursionError` when request.data is called before serialization.
+* Cached singular and plural inflections of field names in `ResourceRelatedField`, improving performance when determining the resource type of related fields.
 
 ## [9.0.0] - 2026-10-27
 
