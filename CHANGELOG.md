@@ -14,6 +14,7 @@ any parts of the framework not mentioned in the documentation should generally b
 
 * Removed leftover polymorphic code leading to slight performance improvements when extracting included resources.
 * Moved logic of verifying type from parser to serializer, avoiding `RecursionError` when request.data is called before serialization.
+* Ensured that a malformed `attributes` or `relationships` member of a request document raises `ParseError` (400) instead of an unhandled `AttributeError` (500).
 
 ## [9.0.0] - 2026-10-27
 

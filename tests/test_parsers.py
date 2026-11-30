@@ -142,3 +142,100 @@ class TestJSONParser:
         assert "The resource identifier object must contain an 'id' member" == str(
             excinfo.value
         )
+
+    @pytest.mark.parametrize(
+        "relationship",
+        [
+            None,
+            "test-relationship",
+            1,
+            1.5,
+            True,
+            [],
+            [{"type": "TestRelationship", "id": "123"}],
+        ],
+        ids=["null", "string", "integer", "float", "boolean", "empty list", "list"],
+    )
+    def test_parse_fails_on_malformed_relationship(
+        self, parse, parser_context, relationship
+    ):
+        """A relationship must be a relationship object, not any other value."""
+        data = {
+            "data": {
+                "type": "BasicModel",
+                "relationships": {"test_relationship": relationship},
+            },
+        }
+
+        with pytest.raises(ParseError) as excinfo:
+            parse(data, parser_context)
+
+        assert (
+            "Received relationship 'test_relationship' is not a valid "
+            "JSON:API Relationship Object" == str(excinfo.value)
+        )
+
+    @pytest.mark.parametrize(
+        "relationships",
+        ["relationships", 1, True, [{"data": None}]],
+        ids=["string", "integer", "boolean", "list"],
+    )
+    def test_parse_fails_on_malformed_relationships_member(
+        self, parse, parser_context, relationships
+    ):
+        data = {
+            "data": {
+                "type": "BasicModel",
+                "relationships": relationships,
+            },
+        }
+
+        with pytest.raises(ParseError) as excinfo:
+            parse(data, parser_context)
+
+        assert (
+            "Received 'relationships' member is not a valid JSON:API "
+            "Relationships Object" == str(excinfo.value)
+        )
+
+    @pytest.mark.parametrize(
+        "attributes",
+        ["attributes", 1, True, [1, 2], [["text", "Text"]]],
+        ids=["string", "integer", "boolean", "list of scalars", "list of pairs"],
+    )
+    def test_parse_fails_on_malformed_attributes_member(
+        self, parse, parser_context, attributes
+    ):
+        data = {
+            "data": {
+                "type": "BasicModel",
+                "attributes": attributes,
+            },
+        }
+
+        with pytest.raises(ParseError) as excinfo:
+            parse(data, parser_context)
+
+        assert (
+            "Received 'attributes' member is not a valid JSON:API "
+            "Attributes Object" == str(excinfo.value)
+        )
+
+    @pytest.mark.parametrize(
+        "member",
+        [None, [], {}, 0, ""],
+        ids=["null", "empty list", "empty object", "zero", "empty string"],
+    )
+    def test_parse_treats_falsy_members_as_absent(self, parse, parser_context, member):
+        """A falsy `attributes`/`relationships` member still means no member."""
+        data = {
+            "data": {
+                "type": "BasicModel",
+                "attributes": member,
+                "relationships": member,
+            },
+        }
+
+        result = parse(data, parser_context)
+
+        assert result == {"type": "BasicModel"}
