@@ -1,4 +1,5 @@
 import json
+from functools import lru_cache
 
 import inflection
 from django.core.exceptions import ImproperlyConfigured
@@ -26,6 +27,11 @@ LINKS_PARAMS = [
     "related_link_lookup_field",
     "related_link_url_kwarg",
 ]
+
+
+@lru_cache(maxsize=None)
+def singular_and_plural(field_name):
+    return inflection.singularize(field_name), inflection.pluralize(field_name)
 
 
 class SkipDataMixin:
@@ -271,12 +277,8 @@ class ResourceRelatedField(HyperlinkedMixin, PrimaryKeyRelatedField):
 
         if parent is not None:
             # accept both singular and plural versions of field_name
-            field_names = [
-                inflection.singularize(field_name),
-                inflection.pluralize(field_name),
-            ]
             includes = getattr(parent, "included_serializers", dict())
-            for field in field_names:
+            for field in singular_and_plural(field_name):
                 if field in includes.keys():
                     return get_resource_type_from_serializer(includes[field])
 
