@@ -1,5 +1,9 @@
 import pytest
+from django import forms
 from django.urls import reverse
+from django_filters import rest_framework as django_filters
+from django_filters.fields import RangeField
+from django_filters.widgets import RangeWidget
 from inline_snapshot import snapshot
 from rest_framework import status
 
@@ -10,6 +14,67 @@ from tests.models import (
     NestedRelatedSource,
 )
 from tests.serializers import NestedRelatedSourceSerializer
+from tests.views import BasicModelViewSet
+
+
+class CustomRangeWidget(RangeWidget):
+    suffixes = ["lower", "upper"]
+
+
+class IdRangeFilterSet(django_filters.FilterSet):
+    id_range = django_filters.RangeFilter(field_name="id")
+    custom_id_range = django_filters.RangeFilter(
+        field_name="id", widget=CustomRangeWidget
+    )
+
+    class Meta:
+        model = BasicModel
+        fields = ()
+
+
+@pytest.mark.urls("tests.urls")
+class TestDjangoFilterBackend:
+    @pytest.fixture
+    def range_filter_url(self, monkeypatch):
+        monkeypatch.setattr(
+            BasicModelViewSet, "filterset_class", IdRangeFilterSet, raising=False
+        )
+        return reverse("basicmodel-list")
+
+    @pytest.mark.parametrize(
+        "lower_param,upper_param",
+        [
+            ("filter[id_range_min]", "filter[id_range_max]"),
+            ("filter[custom_id_range_lower]", "filter[custom_id_range_upper]"),
+        ],
+    )
+    def test_filter_range(self, db, client, range_filter_url, lower_param, upper_param):
+        for pk in (1, 2, 3, 4):
+            BasicModel.objects.create(pk=pk)
+
+        response = client.get(
+            range_filter_url, {lower_param: 2, upper_param: 3, "page[size]": 4}
+        )
+
+        assert response.status_code == status.HTTP_200_OK, response.content
+        assert sorted(item["id"] for item in response.json()["data"]) == ["2", "3"]
+
+    def test_filter_range_invalid_suffix(self, db, client, range_filter_url):
+        response = client.get(range_filter_url, {"filter[id_range_unknown]": 2})
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        error = response.json()["errors"][0]
+        assert error["detail"] == "invalid filter[id_range_unknown]"
+
+    def test_form_field_without_filter(self, client, range_filter_url, monkeypatch):
+        class ExtraFieldForm(forms.Form):
+            helper = RangeField(required=False)
+
+        monkeypatch.setattr(IdRangeFilterSet._meta, "form", ExtraFieldForm)
+        response = client.get(range_filter_url, {"filter[helper_min]": 2})
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["errors"][0]["detail"] == "invalid filter[helper_min]"
 
 
 @pytest.mark.urls("tests.urls")
