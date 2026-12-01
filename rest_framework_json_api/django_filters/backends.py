@@ -129,3 +129,10 @@ class DjangoFilterBackend(DjangoFilterBackend):
             "request": request,
             "filter_keys": filter_keys,
         }
+
+    def to_html(self, request, queryset, view):
+        try:
+            return super().to_html(request, queryset, view)
+        except ValidationError:
+            # Preserve the original response if the optional filter form is invalid.
+            return ""

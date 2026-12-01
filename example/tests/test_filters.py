@@ -118,6 +118,25 @@ class DJATestFilters(APITestCase):
             len([k for k in self.entries if k.blog.name == "ANTB"]),
         )
 
+    def test_browsable_api_invalid_filter(self):
+        for params, error in [
+            ({"filter[unknown]": "ANTB"}, "invalid filter[unknown]"),
+            ({"bad": "1", "filter[unknown]": "ANTB"}, "invalid query parameter: bad"),
+        ]:
+            with self.subTest(params=params):
+                response = self.client.get(
+                    self.fs_url, data=params, HTTP_ACCEPT="text/html"
+                )
+                self.assertContains(response, error, status_code=400)
+                self.assertEqual(response["Content-Type"].split(";", 1)[0], "text/html")
+
+    def test_browsable_api_valid_filter(self):
+        response = self.client.get(
+            self.fs_url, data={"filter[bname]": "ANTB"}, HTTP_ACCEPT="text/html"
+        )
+
+        self.assertContains(response, 'name="bname"')
+
     def test_filter_related_missing_fieldset_class(self):
         """
         filter via with neither filterset_fields nor filterset_class
