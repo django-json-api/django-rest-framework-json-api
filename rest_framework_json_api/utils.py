@@ -459,8 +459,8 @@ def format_error_object(error, pointer, response):
                 new_pointer = pointer + f"/{num}"
             else:
                 new_pointer = pointer
-            if error:
-                errors.extend(format_error_object(nested_err, new_pointer, response))
+
+            errors.extend(format_error_object(nested_err, new_pointer, response))
     else:
         error_obj = {
             "detail": error,
