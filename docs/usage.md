@@ -206,6 +206,9 @@ for `GET http://127.0.0.1:8000/nopage-entries?filter[bad]=1`:
 }
 ```
 
+For an unknown filter such as `filter[bad]`, the browsable API displays the
+validation error and omits the django-filter form.
+
 As this feature depends on `django-filter` you need to run
 
     pip install djangorestframework-jsonapi['django-filter']
