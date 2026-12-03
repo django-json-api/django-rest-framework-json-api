@@ -1,6 +1,7 @@
 import re
 
 from django_filters.rest_framework import DjangoFilterBackend
+from django_filters.widgets import SuffixedMultiWidget
 from rest_framework.exceptions import ValidationError
 from rest_framework.settings import api_settings
 
@@ -70,17 +71,25 @@ class DjangoFilterBackend(DjangoFilterBackend):
         r"^filter(?P<ldelim>\[?)(?P<assoc>[\w\.\-]*)(?P<rdelim>\]?$)"
     )
 
-    def _validate_filter(self, keys, filterset_class):
-        """
-        Check that all the filter[key] are valid.
-
-        :param keys: list of FilterSet keys
-        :param filterset_class: :py:class:`django_filters.rest_framework.FilterSet`
-        :raises ValidationError: if key not in FilterSet keys or no FilterSet.
-        """
-        for k in keys:
-            if (not filterset_class) or (k not in filterset_class.base_filters):
-                raise ValidationError(f"invalid filter[{k}]")
+    def _validate_filter(self, keys, filterset):
+        """Check that each key names a filter or one of its widget inputs."""
+        widget_keys = None
+        for key in keys:
+            if filterset is not None and key in filterset.base_filters:
+                continue
+            if filterset is not None and widget_keys is None:
+                widget_keys = set()
+                for bound_field in filterset.form:
+                    widget = bound_field.field.widget
+                    if bound_field.name in filterset.filters and isinstance(
+                        widget, SuffixedMultiWidget
+                    ):
+                        widget_keys.update(
+                            widget.suffixed(bound_field.html_name, suffix)
+                            for suffix in widget.suffixes
+                        )
+            if widget_keys is None or key not in widget_keys:
+                raise ValidationError(f"invalid filter[{key}]")
 
     def get_filterset(self, request, queryset, view):
         """
@@ -88,13 +97,12 @@ class DjangoFilterBackend(DjangoFilterBackend):
         requests a filter. Make sure they see an error too. This means
         we have to `get_filterset_kwargs()` even if there's no `filterset_class`.
         """
-        # TODO: .base_filters vs. .filters attr (not always present)
         filterset_class = self.get_filterset_class(view, queryset)
         kwargs = self.get_filterset_kwargs(request, queryset, view)
-        self._validate_filter(kwargs.pop("filter_keys"), filterset_class)
-        if filterset_class is None:
-            return None
-        return filterset_class(**kwargs)
+        keys = kwargs.pop("filter_keys")
+        filterset = filterset_class(**kwargs) if filterset_class is not None else None
+        self._validate_filter(keys, filterset)
+        return filterset
 
     def get_filterset_kwargs(self, request, queryset, view):
         """
