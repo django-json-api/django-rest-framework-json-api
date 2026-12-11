@@ -180,6 +180,9 @@ chaining.
 Filters can be:
 - A resource field equality test:
     `?filter[qty]=123`
+- A django-filter range filter accepts either or both bounds. For example, a
+  `DateFromToRangeFilter` named `published` accepts
+  `?filter[published_after]=2025-01-01&filter[published_before]=2025-01-31`.
 - Apply other [field lookup](https://docs.djangoproject.com/en/stable/ref/models/querysets/#field-lookups) operators:
     `?filter[name.icontains]=bar` or `?filter[name.isnull]=true`
 - Membership in a list of values:
