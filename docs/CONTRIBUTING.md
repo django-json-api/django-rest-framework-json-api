@@ -1,23 +1,63 @@
 # Contributing
 
-Django REST framework JSON:API (aka DJA)  should be easy to contribute to.
-If anything is unclear about how to contribute,
-please submit an issue on GitHub so that we can fix it!
+There are several ways to help with Django REST framework JSON:API (DJA).
+You can answer a question or report a problem without setting up a development environment.
 
-Before writing any code, have a conversation on a GitHub issue to see
-if the proposed change makes sense for the project.
+## Answer questions and share examples
+
+Search [Discussions](https://github.com/django-json-api/django-rest-framework-json-api/discussions)
+for questions about a feature you use. A short example showing the serializer,
+the request and the resulting JSON can help someone spot a configuration problem.
+If you write a blog post or tutorial, include the versions you used and share a
+link in a relevant discussion.
+
+## Report a bug
+
+Search the [issue tracker](https://github.com/django-json-api/django-rest-framework-json-api/issues)
+for an existing report. If you find one, add any new steps that reproduce the problem.
+Otherwise, [open a bug report](https://github.com/django-json-api/django-rest-framework-json-api/issues/new?template=bug_report.md)
+with the expected and actual results, a minimal code snippet or failing test,
+and your Python, Django, Django REST framework and DJA versions.
+
+If you are unsure whether something is a bug, ask in Discussions first.
+Start feature proposals there too. Open a feature request when a maintainer
+asks you to, and link back to the discussion.
+
+## Improve the documentation
+
+The documentation lives in `docs/`. For example, if a step in the getting
+started guide is missing, edit `docs/getting-started.md` and try the revised
+instructions in a fresh project.
+
+After setting up the development environment below, build the documentation
+from the repository root and open `docs/_build/html/index.html` in a browser.
+
+    sphinx-build -W -b html docs docs/_build/html
+
+Check the rendered page, including any links and code examples you changed.
+
+## Submit a pull request
+
+Before writing code, discuss the proposed change on a GitHub issue.
+Fork the repository, clone your fork as shown below and create a branch from `main`.
+
+* Keep the pull request focused on one change. Link the issue and explain how you tested it.
+* For a bug fix, add a test that fails without the fix. Run the checks below.
+* Update the documentation and add a `CHANGELOG.md` entry for user-facing changes.
+* Add your name to `AUTHORS` if this is your first contribution.
 
 ## Setup development environment
 
 ### Clone
 
-To start developing on Django REST framework JSON:API you need to first clone the repository:
+Replace `YOUR-USERNAME` with your GitHub username.
 
-    git clone https://github.com/django-json-api/django-rest-framework-json-api.git
+    git clone https://github.com/YOUR-USERNAME/django-rest-framework-json-api.git
+    cd django-rest-framework-json-api
 
 ### Testing
 
-To run tests clone the repository, and then:
+Run these commands from the repository root.
 
      # Setup the virtual environment
      python3 -m venv env
@@ -31,7 +71,7 @@ To run tests clone the repository, and then:
      flake8
 
      # Run tests
-     pytest
+     python -m pytest
 
 ### Running against multiple environments
 
