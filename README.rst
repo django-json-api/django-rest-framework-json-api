@@ -197,6 +197,7 @@ override ``settings.REST_FRAMEWORK``
             'rest_framework_json_api.filters.IncludedResourcesFilter',
         ),
         'SEARCH_PARAM': 'filter[search]',
+        'URL_FORMAT_OVERRIDE': 'contentFormat',
         'TEST_REQUEST_RENDERER_CLASSES': (
             'rest_framework_json_api.renderers.JSONRenderer',
         ),
