@@ -8,6 +8,7 @@ from django.db.models.fields.related_descriptors import (
 )
 from rest_framework.exceptions import ParseError, ValidationError
 from rest_framework.filters import BaseFilterBackend, OrderingFilter
+from rest_framework.settings import api_settings
 
 from rest_framework_json_api.utils import get_included_resources, undo_format_field_name
 
@@ -82,6 +83,10 @@ class QueryParameterValidationFilter(BaseFilterBackend):
     If you want to add some additional non-standard query parameters,
     override :py:attr:`query_regex` adding the new parameters. Make sure to comply with
     the rules at https://jsonapi.org/format/#query-parameters.
+
+    The query parameter configured in the ``URL_FORMAT_OVERRIDE`` setting of Django
+    REST framework is allowed as well, unless it is left at its default ``format``,
+    which is not a valid JSON:API query parameter name.
     """
 
     #: compiled regex that matches the allowed https://jsonapi.org/format/#query-parameters:
@@ -99,7 +104,11 @@ class QueryParameterValidationFilter(BaseFilterBackend):
         """
         # TODO: For JSON:API error object conformance, must set JSON:API errors "parameter" for
         # the ValidationError. This requires extending DRF/DJA Exceptions.
+        format_override = api_settings.URL_FORMAT_OVERRIDE
         for qp in request.query_params.keys():
+            # `format` is DRF's default name, but it is not valid for JSON:API
+            if qp == format_override and qp != "format":
+                continue
             m = self.query_regex.match(qp)
             if not m:
                 raise ValidationError(f"invalid query parameter: {qp}")
