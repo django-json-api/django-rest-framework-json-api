@@ -65,8 +65,8 @@ class JSONParser(parsers.JSONParser):
             # https://jsonapi.org/format/#document-resource-object-relationships
             if not isinstance(field_data, dict):
                 raise ParseError(
-                    "Received relationship '{field_name}' is not a valid "
-                    "JSON:API Relationship Object".format(field_name=field_name)
+                    f"Received relationship '{field_name}' is not a valid "
+                    "JSON:API Relationship Object"
                 )
             field_data = field_data.get("data")
             if isinstance(field_data, dict) or field_data is None:

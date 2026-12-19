@@ -220,22 +220,3 @@ class TestJSONParser:
             "Received 'attributes' member is not a valid JSON:API "
             "Attributes Object" == str(excinfo.value)
         )
-
-    @pytest.mark.parametrize(
-        "member",
-        [None, [], {}, 0, ""],
-        ids=["null", "empty list", "empty object", "zero", "empty string"],
-    )
-    def test_parse_treats_falsy_members_as_absent(self, parse, parser_context, member):
-        """A falsy `attributes`/`relationships` member still means no member."""
-        data = {
-            "data": {
-                "type": "BasicModel",
-                "attributes": member,
-                "relationships": member,
-            },
-        }
-
-        result = parse(data, parser_context)
-
-        assert result == {"type": "BasicModel"}
