@@ -1,6 +1,5 @@
 import json
 
-import inflection
 from django.core.exceptions import ImproperlyConfigured
 from django.urls import NoReverseMatch
 from django.utils.translation import gettext_lazy as _
@@ -270,15 +269,9 @@ class ResourceRelatedField(HyperlinkedMixin, PrimaryKeyRelatedField):
         parent = self.get_parent_serializer()
 
         if parent is not None:
-            # accept both singular and plural versions of field_name
-            field_names = [
-                inflection.singularize(field_name),
-                inflection.pluralize(field_name),
-            ]
             includes = getattr(parent, "included_serializers", dict())
-            for field in field_names:
-                if field in includes.keys():
-                    return get_resource_type_from_serializer(includes[field])
+            if field_name in includes:
+                return get_resource_type_from_serializer(includes[field_name])
 
         return None
 
