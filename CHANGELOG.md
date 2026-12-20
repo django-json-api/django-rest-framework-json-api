@@ -15,6 +15,7 @@ any parts of the framework not mentioned in the documentation should generally b
 * Removed leftover polymorphic code leading to slight performance improvements when extracting included resources.
 * Moved logic of verifying type from parser to serializer, avoiding `RecursionError` when request.data is called before serialization.
 * Ensured that non validation errors with a list or dict as detail are rendered correctly (e.g. `PermissionDenied({"name": ["Not allowed."]})`). Regression since version 9.0.0.
+* Look up included serializer by exact field name when determining the resource type of a `ResourceRelatedField`. Previously singular and plural forms of the field name were tried, which could pick the included serializer of a different field (e.g. `comment` for a `comments` field) and was slow.
 
 ## [9.0.0] - 2026-10-27
 
