@@ -1,0 +1,61 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "djangorestframework-jsonapi"
+dynamic = ["version"]
+description = "A Django REST framework API adapter for the JSON:API spec."
+readme = "README.rst"
+requires-python = ">=3.11"
+license = { text = "BSD" }
+authors = [
+    { name = "Jerel Unruh" },
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Web Environment",
+    "Framework :: Django",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: BSD License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Software Development :: Libraries :: Application Frameworks",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+    "inflection>=0.5.0",
+    "djangorestframework>=3.17",
+    "django>=5.2",
+]
+
+[project.optional-dependencies]
+django-filter = [
+    "django-filter>=25.1",
+]
+
+[project.urls]
+Documentation = "https://django-rest-framework-json-api.readthedocs.org/"
+Changelog = "https://github.com/django-json-api/django-rest-framework-json-api/blob/main/CHANGELOG.md"
+Source = "https://github.com/django-json-api/django-rest-framework-json-api"
+Tracker = "https://github.com/django-json-api/django-rest-framework-json-api/issues"
+
+[tool.setuptools]
+zip-safe = false
+include-package-data = true
+
+[tool.setuptools.dynamic]
+version = { attr = "rest_framework_json_api.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["rest_framework_json_api*"]
+
+[tool.setuptools.package-data]
+rest_framework_json_api = ["templates/**/*"]
