@@ -18,6 +18,7 @@ from tests.serializers import (
     ForeignKeySourceSerializer,
     ManyToManySourceReadOnlySerializer,
     ManyToManySourceSerializer,
+    ManyToManyTargetSerializer,
 )
 from tests.views import BasicModelViewSet
 
@@ -48,6 +49,54 @@ class TestResourceRelatedField:
         }
 
         assert serializer.data["target"] == expected
+
+    def test_included_resource_type_is_memoized(self, monkeypatch, foreign_key_target):
+        # The included serializer resource type is static per
+        # (field class, parent serializer class, field name, settings) and
+        # must not be resolved again for every rendered relationship.
+        from rest_framework_json_api import relations
+
+        calls = []
+        original = relations.get_resource_type_from_serializer
+
+        def counting(serializer):
+            calls.append(serializer)
+            return original(serializer)
+
+        monkeypatch.setattr(relations, "get_resource_type_from_serializer", counting)
+        # start from an empty memo so the three renders below are comparable
+        monkeypatch.setattr(relations, "_included_resource_type_cache", {})
+
+        def render():
+            serializer = ForeignKeySourceSerializer(
+                instance={"target": foreign_key_target, "name": "Test"}
+            )
+            assert serializer.data["target"] == {
+                "type": "ForeignKeyTarget",
+                "id": str(foreign_key_target.pk),
+            }
+
+        render()
+        render()
+        render()
+        assert len(calls) == 1
+
+    def test_instance_level_included_serializers_bypass_cache(self, foreign_key_target):
+        # Instances of the same serializer class may override
+        # included_serializers on the instance; such results must not leak
+        # through the class-based cache.
+        serializer = ForeignKeySourceSerializer(
+            instance={"target": foreign_key_target, "name": "Test"}
+        )
+        # populate the class-based cache with the class-level mapping
+        assert serializer.data["target"]["type"] == "ForeignKeyTarget"
+
+        overridden = ForeignKeySourceSerializer(
+            instance={"target": foreign_key_target, "name": "Test"}
+        )
+        overridden.included_serializers = {"target": ManyToManyTargetSerializer}
+        field = overridden.fields["target"]
+        assert field.get_resource_type_from_included_serializer() == "ManyToManyTarget"
 
     def test_get_resource_id(self, foreign_key_target):
         class CustomResourceRelatedField(ResourceRelatedField):

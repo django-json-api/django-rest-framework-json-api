@@ -12,6 +12,7 @@ from rest_framework.reverse import reverse
 from rest_framework.serializers import Serializer
 
 from rest_framework_json_api.exceptions import Conflict
+from rest_framework_json_api.settings import json_api_settings
 from rest_framework_json_api.utils import (
     Hyperlink,
     format_link_segment,
@@ -26,6 +27,25 @@ LINKS_PARAMS = [
     "related_link_lookup_field",
     "related_link_url_kwarg",
 ]
+
+# Memoizes resource types resolved by
+# ResourceRelatedField.get_resource_type_from_included_serializer(). The
+# resolution only depends on the field class, the parent serializer class,
+# the field name and the active format settings -- never on per-instance
+# state, as `included_serializers` are class attributes -- so it is static
+# for the lifetime of the process (or until the format settings change,
+# which is part of the key).
+_included_resource_type_cache = {}
+
+
+def clear_included_resource_type_cache():
+    """
+    Discard memoized included serializer resource types.
+
+    Only needed if serializer classes are mutated at runtime (e.g. by
+    dynamically assigning ``included_serializers`` after first rendering).
+    """
+    _included_resource_type_cache.clear()
 
 
 class SkipDataMixin:
@@ -264,21 +284,48 @@ class ResourceRelatedField(HyperlinkedMixin, PrimaryKeyRelatedField):
     def get_resource_type_from_included_serializer(self):
         """
         Check to see it this resource has a different resource_name when
-        included and return that name, or None
+        included and return that name, or None.
+
+        The resolved value is memoized -- see `_included_resource_type_cache`.
         """
         field_name = self.field_name or self.parent.field_name
         parent = self.get_parent_serializer()
 
-        if parent is not None:
-            # accept both singular and plural versions of field_name
-            field_names = [
-                inflection.singularize(field_name),
-                inflection.pluralize(field_name),
-            ]
-            includes = getattr(parent, "included_serializers", dict())
-            for field in field_names:
-                if field in includes.keys():
-                    return get_resource_type_from_serializer(includes[field])
+        if parent is None:
+            return None
+
+        includes = getattr(parent, "included_serializers", dict())
+        if includes is not getattr(type(parent), "included_serializers", None):
+            # an instance-level override is not static -> resolve without
+            # memoizing
+            return self._resolve_included_resource_type(field_name, includes)
+
+        cache_key = (
+            type(self),
+            type(parent),
+            field_name,
+            repr(json_api_settings.FORMAT_TYPES),
+            repr(json_api_settings.PLURALIZE_TYPES),
+        )
+        if cache_key not in _included_resource_type_cache:
+            _included_resource_type_cache[cache_key] = (
+                self._resolve_included_resource_type(field_name, includes)
+            )
+        return _included_resource_type_cache[cache_key]
+
+    def _resolve_included_resource_type(self, field_name, includes):
+        """
+        Uncached resolution of the resource type of `field_name` from the
+        given `included_serializers` mapping.
+        """
+        # accept both singular and plural versions of field_name
+        field_names = [
+            inflection.singularize(field_name),
+            inflection.pluralize(field_name),
+        ]
+        for field in field_names:
+            if field in includes.keys():
+                return get_resource_type_from_serializer(includes[field])
 
         return None
 
