@@ -96,7 +96,7 @@ To setup pre-commit hooks first create a testing environment as explained above 
 
 To upload a release (using version 1.2.3 as the example) first setup testing environment as above before running below commands:
 
-    python setup.py sdist bdist_wheel
+    python -m build
     twine upload dist/*
     git tag -a v1.2.3 -m 'Release 1.2.3'
     git push --tags
