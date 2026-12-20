@@ -182,6 +182,39 @@ class TestResourceRelatedField:
         assert serializer.is_valid()
         assert serializer.validated_data["targets"] == many_to_many_targets
 
+    def test_serialize_resource_type_from_exact_included_serializer(
+        self, foreign_key_target
+    ):
+        class TargetSerializer(ModelSerializer):
+            class Meta:
+                model = ForeignKeyTarget
+                fields = ("name",)
+                resource_name = "targets"
+
+        class OtherTargetSerializer(ModelSerializer):
+            class Meta:
+                model = ForeignKeyTarget
+                fields = ("name",)
+                resource_name = "other-targets"
+
+        class SourceSerializer(ModelSerializer):
+            target = ResourceRelatedField(read_only=True)
+            targets = ResourceRelatedField(read_only=True, source="target")
+
+            included_serializers = {
+                "target": OtherTargetSerializer,
+                "targets": TargetSerializer,
+            }
+
+            class Meta:
+                model = ForeignKeySource
+                fields = ("target", "targets")
+
+        serializer = SourceSerializer(instance={"target": foreign_key_target})
+
+        assert serializer.data["target"]["type"] == "other-targets"
+        assert serializer.data["targets"]["type"] == "targets"
+
     @pytest.mark.parametrize(
         "resource_identifier,error",
         [

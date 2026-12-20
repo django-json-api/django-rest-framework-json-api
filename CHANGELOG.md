@@ -14,8 +14,10 @@ any parts of the framework not mentioned in the documentation should generally b
 
 * Removed leftover polymorphic code leading to slight performance improvements when extracting included resources.
 * Moved logic of verifying type from parser to serializer, avoiding `RecursionError` when request.data is called before serialization.
+* Ensured that a malformed `attributes` or `relationships` member of a request document raises `ParseError` (400) instead of an unhandled `AttributeError` (500).
 * Ensured that non validation errors with a list or dict as detail are rendered correctly (e.g. `PermissionDenied({"name": ["Not allowed."]})`). Regression since version 9.0.0.
 * Allowed query parameter configured in `URL_FORMAT_OVERRIDE` in `QueryParameterValidationFilter`, so the format can be changed in the browsable API. As `format` is not a valid JSON:API query parameter name, set `URL_FORMAT_OVERRIDE` to e.g. `contentFormat` as now recommended in the documentation.
+* Look up included serializer by exact field name when determining the resource type of a `ResourceRelatedField`. Previously singular and plural forms of the field name were tried, which could pick the included serializer of a different field (e.g. `comment` for a `comments` field) and was slow.
 
 ## [9.0.0] - 2026-10-27
 
