@@ -8,16 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Note that in line with [Django REST framework policy](https://www.django-rest-framework.org/topics/release-notes/),
 any parts of the framework not mentioned in the documentation should generally be considered private API, and may be subject to change.
 
-## [Unreleased]
+## [9.0.1] - 2026-12-22
 
 ### Fixed
 
-* Removed leftover polymorphic code leading to slight performance improvements when extracting included resources.
-* Moved logic of verifying type from parser to serializer, avoiding `RecursionError` when request.data is called before serialization.
+* Removed leftover polymorphic code.
+* Moved logic of verifying type from parser to serializer, avoiding `RecursionError` when `request.data` is called before serialization.
 * Ensured that a malformed `attributes` or `relationships` member of a request document raises `ParseError` (400) instead of an unhandled `AttributeError` (500).
 * Ensured that non validation errors with a list or dict as detail are rendered correctly (e.g. `PermissionDenied({"name": ["Not allowed."]})`). Regression since version 9.0.0.
 * Allowed query parameter configured in `URL_FORMAT_OVERRIDE` in `QueryParameterValidationFilter`, so the format can be changed in the browsable API. As `format` is not a valid JSON:API query parameter name, set `URL_FORMAT_OVERRIDE` to e.g. `contentFormat` as now recommended in the documentation.
-* Look up included serializer by exact field name when determining the resource type of a `ResourceRelatedField`. Previously singular and plural forms of the field name were tried, which could pick the included serializer of a different field (e.g. `comment` for a `comments` field) and was slow.
+* Look up included serializer by exact field name when determining the resource type of a `ResourceRelatedField`, leading to performance improvements. Previously singular and plural forms of the field name were tried, which could pick the included serializer of a different field (e.g. `comment` for a `comments` field) which is not desired.
 
 ## [9.0.0] - 2026-10-27
 
