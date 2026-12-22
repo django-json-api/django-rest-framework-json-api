@@ -34,6 +34,7 @@ REST_FRAMEWORK = {
         'rest_framework_json_api.filters.IncludedResourcesFilter',
     ),
     'SEARCH_PARAM': 'filter[search]',
+    'URL_FORMAT_OVERRIDE': 'contentFormat',
     'TEST_REQUEST_RENDERER_CLASSES': (
         'rest_framework_json_api.renderers.JSONRenderer',
     ),
@@ -123,6 +124,13 @@ from rest_framework_json_api.filters import QueryParameterValidationFilter
 class MyQPValidator(QueryParameterValidationFilter):
     query_regex = re.compile(r"^(sort|include|page|page_size)$|^(?P<type>filter|fields|page)(\[[\w\.\-]+\])?$")
 ```
+
+The query parameter set in Django REST framework's
+[`URL_FORMAT_OVERRIDE`](https://www.django-rest-framework.org/api-guide/settings/#url_format_override)
+setting is allowed as well, so the format can be selected in the browsable API (e.g. `?contentFormat=api`).
+This does not apply to its default value `format`, which is not a valid JSON:API query parameter name and
+is therefore still rejected. Set `URL_FORMAT_OVERRIDE` to a JSON:API compliant name such as `contentFormat`,
+as in the configuration above.
 
 If you don't care if non-JSON:API query parameters are allowed (and potentially silently ignored),
 simply don't use this filter backend.

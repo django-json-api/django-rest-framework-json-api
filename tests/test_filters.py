@@ -202,3 +202,56 @@ class TestIncludedResourcesValidation:
             )
         assert response.status_code == status.HTTP_200_OK
         assert len(response.json()["data"]) == 2
+
+
+@pytest.mark.urls("tests.urls")
+class TestQueryParameterValidationFilter:
+    def test_format_param_invalid_by_default(self, db, client):
+        url = reverse("basicmodel-list")
+        response = client.get(url, {"format": "vnd.api+json"})
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["errors"][0]["detail"] == (
+            "invalid query parameter: format"
+        )
+
+    def test_url_format_override_param_allowed(self, db, client, settings):
+        settings.REST_FRAMEWORK = {
+            **settings.REST_FRAMEWORK,
+            "URL_FORMAT_OVERRIDE": "contentFormat",
+        }
+        BasicModel.objects.create(text="1")
+
+        url = reverse("basicmodel-list")
+        response = client.get(url, {"contentFormat": "vnd.api+json"})
+
+        assert response.status_code == status.HTTP_200_OK
+        assert [d["attributes"]["text"] for d in response.json()["data"]] == ["1"]
+
+    def test_url_format_override_param_allowed_for_browsable_api(
+        self, db, client, settings
+    ):
+        settings.REST_FRAMEWORK = {
+            **settings.REST_FRAMEWORK,
+            "URL_FORMAT_OVERRIDE": "contentFormat",
+        }
+
+        url = reverse("basicmodel-list")
+        response = client.get(url, {"contentFormat": "api"})
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response["Content-Type"].startswith("text/html")
+
+    def test_format_param_invalid_when_override_renamed(self, db, client, settings):
+        settings.REST_FRAMEWORK = {
+            **settings.REST_FRAMEWORK,
+            "URL_FORMAT_OVERRIDE": "contentFormat",
+        }
+
+        url = reverse("basicmodel-list")
+        response = client.get(url, {"format": "vnd.api+json"})
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json()["errors"][0]["detail"] == (
+            "invalid query parameter: format"
+        )
