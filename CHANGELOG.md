@@ -10,6 +10,10 @@ any parts of the framework not mentioned in the documentation should generally b
 
 ## [Unreleased]
 
+### Added
+
+* Added `get_meta` method to `ResourceRelatedField`, which can be overwritten to add `meta` to the resource identifier objects of a relationship.
+
 ### Fixed
 
 * Removed leftover polymorphic code leading to slight performance improvements when extracting included resources.

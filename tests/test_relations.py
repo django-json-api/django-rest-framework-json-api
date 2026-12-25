@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from django.urls import re_path
 from rest_framework import status
@@ -9,15 +11,25 @@ from rest_framework_json_api.exceptions import Conflict
 from rest_framework_json_api.relations import (
     HyperlinkedRelatedField,
     SerializerMethodHyperlinkedRelatedField,
+    SerializerMethodResourceRelatedField,
 )
+from rest_framework_json_api.renderers import JSONRenderer
 from rest_framework_json_api.serializers import ModelSerializer, ResourceRelatedField
 from rest_framework_json_api.utils import format_link_segment
-from rest_framework_json_api.views import RelationshipView
-from tests.models import BasicModel, ForeignKeySource, ForeignKeyTarget
+from rest_framework_json_api.views import ModelViewSet, RelationshipView
+from tests.models import (
+    BasicModel,
+    ForeignKeySource,
+    ForeignKeyTarget,
+    ManyToManySource,
+    ManyToManyTarget,
+)
 from tests.serializers import (
     ForeignKeySourceSerializer,
+    ForeignKeyTargetSerializer,
     ManyToManySourceReadOnlySerializer,
     ManyToManySourceSerializer,
+    ManyToManyTargetSerializer,
 )
 from tests.views import BasicModelViewSet
 
@@ -234,6 +246,167 @@ class TestResourceRelatedField:
         )
         assert not serializer.is_valid()
         assert serializer.errors == {"target": [error]}
+
+
+class MetaResourceRelatedField(ResourceRelatedField):
+    def get_meta(self, resource):
+        return {"target_name": resource.name}
+
+
+class MetaSerializerMethodResourceRelatedField(SerializerMethodResourceRelatedField):
+    def get_meta(self, resource):
+        return {"target_name": resource.name}
+
+
+@pytest.mark.django_db
+class TestResourceRelatedFieldMeta:
+    def render_relationship(self, rf, serializer, instance, field_name="target"):
+        """Render instance in a view and return given relationship."""
+
+        class ViewSet(ModelViewSet):
+            queryset = type(instance).objects.all()
+            serializer_class = serializer
+            renderer_classes = [JSONRenderer]
+
+        response = ViewSet.as_view({"get": "retrieve"})(rf.get("/"), pk=instance.pk)
+        assert response.status_code == status.HTTP_200_OK
+        content = json.loads(response.render().content)
+        return content["data"]["relationships"][field_name]
+
+    # the primary key only optimization is used when there is an included serializer
+    @pytest.mark.parametrize("included", [{}, {"target": ForeignKeyTargetSerializer}])
+    def test_to_one(self, rf, foreign_key_source, included):
+        class SourceSerializer(ModelSerializer):
+            target = MetaResourceRelatedField(queryset=ForeignKeyTarget.objects)
+            included_serializers = included
+
+            class Meta:
+                model = ForeignKeySource
+                fields = ("target",)
+
+        assert self.render_relationship(rf, SourceSerializer, foreign_key_source) == {
+            "data": {
+                "type": "ForeignKeyTarget",
+                "id": str(foreign_key_source.target_id),
+                "meta": {"target_name": "Target"},
+            }
+        }
+
+    @pytest.mark.parametrize("included", [{}, {"targets": ManyToManyTargetSerializer}])
+    def test_to_many(self, rf, many_to_many_source, many_to_many_targets, included):
+        class SourceSerializer(ModelSerializer):
+            targets = MetaResourceRelatedField(
+                queryset=ManyToManyTarget.objects, many=True
+            )
+            included_serializers = included
+
+            class Meta:
+                model = ManyToManySource
+                fields = ("targets",)
+
+        relationship = self.render_relationship(
+            rf, SourceSerializer, many_to_many_source, "targets"
+        )
+        assert relationship == {
+            "data": [
+                {
+                    "type": "ManyToManyTarget",
+                    "id": str(target.pk),
+                    "meta": {"target_name": target.name},
+                }
+                for target in many_to_many_targets
+            ],
+            "meta": {"count": 2},
+        }
+
+    def test_serializer_method_to_one(self, rf, foreign_key_source):
+        class SourceSerializer(ModelSerializer):
+            target = MetaSerializerMethodResourceRelatedField(model=ForeignKeyTarget)
+
+            class Meta:
+                model = ForeignKeySource
+                fields = ("target",)
+
+            def get_target(self, obj):
+                return obj.target
+
+        assert self.render_relationship(rf, SourceSerializer, foreign_key_source) == {
+            "data": {
+                "type": "ForeignKeyTarget",
+                "id": str(foreign_key_source.target_id),
+                "meta": {"target_name": "Target"},
+            }
+        }
+
+    def test_serializer_method_to_many(
+        self, rf, many_to_many_source, many_to_many_targets
+    ):
+        class SourceSerializer(ModelSerializer):
+            targets = MetaSerializerMethodResourceRelatedField(
+                model=ManyToManyTarget, many=True
+            )
+
+            class Meta:
+                model = ManyToManySource
+                fields = ("targets",)
+
+            def get_targets(self, obj):
+                return obj.targets.all()
+
+        relationship = self.render_relationship(
+            rf, SourceSerializer, many_to_many_source, "targets"
+        )
+        assert relationship == {
+            "data": [
+                {
+                    "type": "ManyToManyTarget",
+                    "id": str(target.pk),
+                    "meta": {"target_name": target.name},
+                }
+                for target in many_to_many_targets
+            ],
+            "meta": {"count": 2},
+        }
+
+    def test_formats_keys(self, rf, foreign_key_source, settings):
+        settings.JSON_API_FORMAT_FIELD_NAMES = "dasherize"
+
+        class SourceSerializer(ModelSerializer):
+            target = MetaResourceRelatedField(queryset=ForeignKeyTarget.objects)
+
+            class Meta:
+                model = ForeignKeySource
+                fields = ("target",)
+
+        relationship = self.render_relationship(
+            rf, SourceSerializer, foreign_key_source
+        )
+        assert relationship["data"]["meta"] == {"target-name": "Target"}
+
+    def test_no_meta_by_default(
+        self, rf, foreign_key_source, django_assert_num_queries
+    ):
+        # related object may not be loaded when there is no custom `get_meta`
+        with django_assert_num_queries(1):
+            relationship = self.render_relationship(
+                rf, ForeignKeySourceSerializer, foreign_key_source
+            )
+
+        assert relationship == {
+            "data": {
+                "type": "ForeignKeyTarget",
+                "id": str(foreign_key_source.target_id),
+            }
+        }
+
+    @pytest.mark.parametrize("many", [False, True])
+    def test_choices_do_not_contain_meta(self, foreign_key_target, many):
+        field = MetaResourceRelatedField(queryset=ForeignKeyTarget.objects, many=many)
+        field.field_name = "target"
+
+        assert [json.loads(choice) for choice in field.choices] == [
+            {"type": "ForeignKeyTarget", "id": str(foreign_key_target.pk)}
+        ]
 
 
 class TestHyperlinkedRelatedField:
