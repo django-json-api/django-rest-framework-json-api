@@ -710,6 +710,54 @@ class LineItemViewSet(viewsets.ModelViewSet):
         return queryset
 ```
 
+##### Adding meta to resource identifier objects
+
+To add `meta` to the [resource identifier objects](https://jsonapi.org/format/#document-resource-identifier-objects)
+of a relationship, overwrite `get_meta` by creating a custom `ResourceRelatedField` class. It is called with
+the related object and must return a dict. In case the dict is empty, which is the default, no `meta` is rendered.
+
+```python
+class LineItemResourceRelatedField(ResourceRelatedField):
+    def get_meta(self, resource):
+        return {"amount": resource.amount}
+
+
+class OrderSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Order
+        fields = ("line_items",)
+
+    line_items = LineItemResourceRelatedField(
+        queryset=LineItem.objects,
+        many=True
+    )
+```
+
+This renders the relationship as follows:
+
+``` js
+"relationships": {
+    "line_items": {
+        "data": [
+            {"type": "LineItem", "id": "1", "meta": {"amount": 100}},
+            {"type": "LineItem", "id": "2", "meta": {"amount": 200}}
+        ],
+        "meta": {"count": 2}
+    }
+}
+```
+
+The keys of the dict are formatted according to `JSON_API_FORMAT_FIELD_NAMES`. `get_meta` can also be
+overwritten on a custom `SerializerMethodResourceRelatedField` class.
+
+<div class="warning">
+    <strong>Note:</strong>
+    When <code>get_meta</code> is overwritten the related object is always loaded from the database. Use
+    <code>select_related</code> or <code>prefetch_related</code> on the queryset of your view to avoid
+    additional queries. <code>meta</code> is only rendered in the relationships of a resource object, not by
+    <code>RelationshipView</code>, and is ignored in incoming requests.
+</div>
+
 #### HyperlinkedRelatedField
 
 `relations.HyperlinkedRelatedField` has same functionality as `ResourceRelatedField` but does
@@ -881,6 +929,7 @@ field_name_mapping = {
 ### Meta
 
 You may add metadata to the rendered json in two different ways: `meta_fields` and `get_root_meta`.
+To add metadata to relationships see [ResourceRelatedField](#adding-meta-to-resource-identifier-objects).
 
 On any `rest_framework_json_api.serializers.ModelSerializer` you may add a `meta_fields`
 property to the `Meta` class. This behaves in the same manner as the default
