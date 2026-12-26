@@ -211,9 +211,10 @@ class RelatedMixin:
         parent_serializer_class = self.get_serializer_class()
         parent_serializer = parent_serializer_class(parent_obj)
         field_name = self.get_related_field_name()
-        field = parent_serializer.fields.get(field_name, None)
 
-        if field is not None:
+        try:
+            field = parent_serializer.fields[field_name]
+
             try:
                 instance = field.get_attribute(parent_obj)
             except SkipField:
@@ -223,11 +224,8 @@ class RelatedMixin:
                     # need whole object
                     instance = get_attribute(parent_obj, field.source_attrs)
             return instance
-        else:
-            try:
-                return getattr(parent_obj, field_name)
-            except AttributeError:
-                raise NotFound
+        except KeyError:
+            raise NotFound
 
 
 class ModelViewSet(PreloadIncludesMixin, RelatedMixin, viewsets.ModelViewSet):
