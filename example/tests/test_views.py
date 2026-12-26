@@ -521,6 +521,14 @@ class TestRelatedMixin(APITestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json(), {"data": None})
 
+    def test_retrieve_related_invalid(self):
+        url = reverse(
+            "author-related",
+            kwargs={"pk": self.author.pk, "related_field": "invalid"},
+        )
+        resp = self.client.get(url)
+        assert resp.status_code == status.HTTP_404_NOT_FOUND
+
     @override_settings(JSON_API_FORMAT_RELATED_LINKS="dasherize")
     def test_retrieve_related_with_formatted_link(self):
         first_entry = EntryFactory(authors=(self.author,))
