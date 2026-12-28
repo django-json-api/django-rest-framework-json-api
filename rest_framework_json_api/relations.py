@@ -13,6 +13,7 @@ from rest_framework.serializers import Serializer
 from rest_framework_json_api.exceptions import Conflict
 from rest_framework_json_api.utils import (
     Hyperlink,
+    format_field_names,
     format_link_segment,
     get_resource_type_from_instance,
     get_resource_type_from_queryset,
@@ -197,6 +198,10 @@ class ResourceRelatedField(HyperlinkedMixin, PrimaryKeyRelatedField):
         super().__init__(**kwargs)
 
     def use_pk_only_optimization(self):
+        # `get_meta` may access any attribute of the related object
+        if type(self).get_meta is not ResourceRelatedField.get_meta:
+            return False
+
         # We need the real object to determine its type...
         return self.get_resource_type_from_included_serializer() is not None
 
@@ -245,6 +250,15 @@ class ResourceRelatedField(HyperlinkedMixin, PrimaryKeyRelatedField):
         return super().to_internal_value(data["id"])
 
     def to_representation(self, value):
+        resource_identifier = self._get_resource_identifier(value)
+
+        meta = self.get_meta(value)
+        if meta:
+            resource_identifier["meta"] = format_field_names(meta)
+
+        return resource_identifier
+
+    def _get_resource_identifier(self, value):
         pk = self.get_resource_id(value)
         resource_type = self.get_resource_type_from_included_serializer()
         if resource_type is None:
@@ -259,6 +273,15 @@ class ResourceRelatedField(HyperlinkedMixin, PrimaryKeyRelatedField):
         Per default pk of value is returned.
         """
         return super().to_representation(value)
+
+    def get_meta(self, resource):
+        """
+        Get non-standard meta information of the relationship to given related resource.
+
+        Returned dict is rendered as `meta` of the resource identifier object.
+        Per default no `meta` is rendered.
+        """
+        return {}
 
     def get_resource_type_from_included_serializer(self):
         """
@@ -296,8 +319,9 @@ class ResourceRelatedField(HyperlinkedMixin, PrimaryKeyRelatedField):
         if cutoff is not None:
             queryset = queryset[:cutoff]
 
+        # `meta` does not identify a resource so it may not be part of the choice key
         return {
-            json.dumps(self.to_representation(item)): self.display_value(item)
+            json.dumps(self._get_resource_identifier(item)): self.display_value(item)
             for item in queryset
         }
 
