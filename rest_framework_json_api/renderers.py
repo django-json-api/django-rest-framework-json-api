@@ -157,6 +157,26 @@ class JSONRenderer(renderers.JSONRenderer):
                 continue
 
             if isinstance(
+                getattr(field, "child_relation", field), relations.StringRelatedField
+            ):
+                if field_name not in resource:
+                    continue
+                value = resource[field_name]
+                if isinstance(field, relations.ManyRelatedField):
+                    identifiers = [
+                        {"type": relation_type, "id": item} for item in value or []
+                    ]
+                    data[field_name] = {
+                        "data": identifiers,
+                        "meta": {"count": len(identifiers)},
+                    }
+                elif value is None:
+                    data[field_name] = {"data": None}
+                else:
+                    data[field_name] = {"data": {"type": relation_type, "id": value}}
+                continue
+
+            if isinstance(
                 field,
                 (relations.PrimaryKeyRelatedField, relations.HyperlinkedRelatedField),
             ):
