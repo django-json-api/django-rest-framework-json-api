@@ -1,9 +1,12 @@
 import pytest
 from django.contrib.auth import get_user_model
+from rest_framework.relations import StringRelatedField
 
 from rest_framework_json_api import serializers
 from rest_framework_json_api.renderers import JSONRenderer
 from rest_framework_json_api.utils import get_serializer_fields
+
+from example.models import Author, Entry
 
 pytestmark = pytest.mark.django_db
 
@@ -44,6 +47,55 @@ def test_build_json_resource_obj():
         )
         == output
     )
+
+
+@pytest.mark.parametrize("num_authors", [0, 2])
+def test_string_related_fields(
+    entry_factory, author_factory, num_authors, django_assert_num_queries
+):
+    class EntrySerializer(serializers.ModelSerializer):
+        blog = StringRelatedField()
+        authors = StringRelatedField(many=True)
+
+        class Meta:
+            model = Entry
+            fields = ("blog", "authors")
+
+    authors = [author_factory(name=f"Author {i}") for i in range(num_authors)]
+    entry = entry_factory(authors=authors)
+    serializer = EntrySerializer(entry)
+    resource = serializer.data
+
+    with django_assert_num_queries(0):
+        relationships = JSONRenderer.extract_relationships(
+            get_serializer_fields(serializer), resource, entry
+        )
+
+    assert relationships == {
+        "blog": {"data": {"type": "blogs", "id": str(entry.blog)}},
+        "authors": {
+            "data": [{"type": "authors", "id": str(author)} for author in authors],
+            "meta": {"count": num_authors},
+        },
+    }
+
+
+def test_string_related_field_with_null_relation(author_factory):
+    class AuthorSerializer(serializers.ModelSerializer):
+        author_type = StringRelatedField()
+
+        class Meta:
+            model = Author
+            fields = ("author_type",)
+
+    author = author_factory(author_type=None)
+    serializer = AuthorSerializer(author)
+    fields = get_serializer_fields(serializer)
+
+    assert JSONRenderer.extract_relationships(fields, serializer.data, author) == {
+        "authorType": {"data": None}
+    }
+    assert JSONRenderer.extract_relationships(fields, {}, author) == {}
 
 
 def test_can_override_methods():

@@ -710,6 +710,30 @@ class LineItemViewSet(viewsets.ModelViewSet):
         return queryset
 ```
 
+#### StringRelatedField
+
+Use DRF's read-only `StringRelatedField` when the string representation of a
+related object is its public resource ID.
+
+```python
+from rest_framework.relations import StringRelatedField
+from rest_framework_json_api import serializers
+
+class EntrySerializer(serializers.ModelSerializer):
+    blog = StringRelatedField()
+    authors = StringRelatedField(many=True)
+
+    class Meta:
+        model = Entry
+        fields = ("blog", "authors")
+```
+
+The renderer uses each serialized string as the relationship's `id`.
+Use this field only if those strings are stable, unique within the resource
+type, and match the IDs used when rendering the related resources themselves.
+For a custom ID independent of `__str__`, see
+[Overwriting the resource object's ID](#overwriting-the-resource-object-s-id).
+
 #### HyperlinkedRelatedField
 
 `relations.HyperlinkedRelatedField` has same functionality as `ResourceRelatedField` but does
