@@ -1,5 +1,5 @@
-black==26.10.1
+black==26.12.0
 flake8==7.5.0
-flake8-bugbear==26.11.22
+flake8-bugbear==26.12.29
 flake8-isort==7.1.0
 isort==9.0.2
